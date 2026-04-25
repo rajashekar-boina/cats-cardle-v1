@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<!-- saved from url=(0053)file:///C:/Users/Dell/Downloads/cats_cradle_v2_1.html -->
+<html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>CAT'S CRADLE — Neural String Interface v2.1</title>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    html, body {
+      width:100%; height:100%;
+      background:#000308; overflow:hidden;
+      font-family:'Courier New',monospace;
+      -webkit-user-select:none; user-select:none;
+    }
+    #input_video { display:none; }
+
+    /* ─── HUD TOP ─── */
+    #hud {
+      position:fixed; top:0; left:0; right:0;
+      display:flex; justify-content:space-between; align-items:flex-start;
+      padding:16px 24px; pointer-events:none; z-index:50;
+    }
+    #title-block { display:flex; flex-direction:column; gap:3px; }
+    #title {
+      font-size:11px; letter-spacing:.35em; text-transform:uppercase;
+      color:var(--accent,#0ff);
+      text-shadow:0 0 12px var(--accent,#0ff), 0 0 32px var(--accent-dim,#0ff4);
+    }
+    #subtitle { font-size:8px; letter-spacing:.2em; color:#ffffff30; }
+    #status-block { display:flex; flex-direction:column; align-items:flex-end; gap:4px; }
+    #status {
+      font-size:9px; letter-spacing:.2em; text-transform:uppercase;
+      color:#0f0; text-shadow:0 0 8px #0f0; transition:color .3s,text-shadow .3s;
+    }
+    #status.warn { color:#ff0; text-shadow:0 0 8px #ff0; }
+    #status.err  { color:#f44; text-shadow:0 0 8px #f44; }
+    #fps-display { font-size:9px; letter-spacing:.15em; color:#ffffff33; }
+
+    /* ─── GESTURE PILLS ─── */
+    #gesture-hud {
+      position:fixed; bottom:72px; left:50%; transform:translateX(-50%);
+      display:flex; gap:16px; pointer-events:none; z-index:50;
+    }
+    .gp {
+      font-size:9px; letter-spacing:.18em; text-transform:uppercase;
+      color:#ffffff22; border:1px solid #ffffff0f;
+      padding:4px 14px; border-radius:20px; transition:all .18s;
+    }
+    .gp.active {
+      color:var(--accent,#0ff); border-color:var(--accent,#0ff);
+      text-shadow:0 0 8px var(--accent,#0ff);
+      box-shadow:0 0 14px var(--accent-dim,#0ff3);
+    }
+
+    /* ─── TOOLBAR ─── */
+    #toolbar {
+      position:fixed; bottom:0; left:0; right:0;
+      display:flex; justify-content:center; align-items:center;
+      gap:8px; padding:12px 18px;
+      background:linear-gradient(transparent,rgba(0,0,0,.88));
+      z-index:60;
+    }
+    .tb {
+      background:rgba(255,255,255,.05);
+      border:1px solid rgba(255,255,255,.1);
+      color:#ffffff66; font-family:'Courier New',monospace;
+      font-size:8px; letter-spacing:.18em; text-transform:uppercase;
+      padding:6px 13px; border-radius:3px; cursor:pointer;
+      transition:all .18s;
+    }
+    .tb:hover,.tb.on {
+      background:rgba(255,255,255,.12);
+      border-color:var(--accent,#0ff);
+      color:var(--accent,#0ff);
+      text-shadow:0 0 8px var(--accent,#0ff);
+    }
+    .sep { width:1px; height:22px; background:rgba(255,255,255,.1); }
+
+    /* ─── DEBUG PANEL ─── */
+    #dbg {
+      position:fixed; top:58px; right:18px;
+      background:rgba(0,0,0,.78); border:1px solid rgba(255,255,255,.08);
+      border-radius:4px; padding:12px 16px;
+      font-size:8px; letter-spacing:.14em; color:#ffffff55;
+      line-height:2; z-index:55; display:none; min-width:170px;
+    }
+    #dbg.on { display:block; }
+    .dr { display:flex; justify-content:space-between; gap:14px; }
+    .dv { color:var(--accent,#0ff); }
+    #abar-wrap { display:flex; align-items:center; gap:6px; margin-top:4px; }
+    #abar { flex:1; height:3px; background:rgba(255,255,255,.1); border-radius:2px; overflow:hidden; }
+    #abar-fill { height:100%; width:0; background:var(--accent,#0ff); transition:width .05s; box-shadow:0 0 4px var(--accent,#0ff); }
+
+    #flash { position:fixed; inset:0; background:radial-gradient(ellipse at center,rgba(255,255,255,.2) 0%,transparent 70%); pointer-events:none; opacity:0; z-index:40; }
+
+    /* ─── THEMES ─── */
+    body.t-cyber  { --accent:#00ffff; --accent-dim:#0ff3; --bg-r:0;  --bg-g:3;  --bg-b:22; }
+    body.t-lava   { --accent:#ff6400; --accent-dim:#f643; --bg-r:18; --bg-g:0;  --bg-b:0;  }
+    body.t-aurora { --accent:#00ff96; --accent-dim:#0f93; --bg-r:0;  --bg-g:8;  --bg-b:16; }
+    body.t-matrix { --accent:#00ff46; --accent-dim:#0f43; --bg-r:0;  --bg-g:8;  --bg-b:0;  }
+  </style>
+</head>
+<body class="t-cyber">
+  <video id="input_video" playsinline="" autoplay="" muted=""></video>
+  <div id="flash"></div>
+
+  <div id="hud">
+    <div id="title-block">
+      <div id="title">⬡ CAT'S CRADLE</div>
+      <div id="subtitle">NEURAL STRING INTERFACE v2.1  ·  GESTURE + AUDIO + DEPTH</div>
+    </div>
+    <div id="status-block">
+      <div id="status" class="warn">■ INITIALIZING...</div>
+      <div id="fps-display">FPS: 57</div>
+    </div>
+  </div>
+
+  <div id="gesture-hud">
+    <div class="gp" id="gL">L: —</div>
+    <div class="gp" id="gR">R: —</div>
+  </div>
+
+  <div id="toolbar">
+    <button class="tb on" data-theme="cyber">CYBERPUNK</button>
+    <button class="tb" data-theme="lava">LAVA</button>
+    <button class="tb" data-theme="aurora">AURORA</button>
+    <button class="tb" data-theme="matrix">MATRIX</button>
+    <div class="sep"></div>
+    <button class="tb" id="btn-mic">🎙 MIC OFF</button>
+    <button class="tb" id="btn-dbg">DEBUG</button>
+    <button class="tb" id="btn-fs">⛶ FULLSCREEN</button>
+  </div>
+
+  <div id="dbg">
+    <div class="dr"><span>FPS</span><span class="dv" id="d-fps">57</span></div>
+    <div class="dr"><span>HANDS</span><span class="dv" id="d-hands">0</span></div>
+    <div class="dr"><span>GESTURE L</span><span class="dv" id="d-gl">none</span></div>
+    <div class="dr"><span>GESTURE R</span><span class="dv" id="d-gr">none</span></div>
+    <div class="dr"><span>PARTICLES</span><span class="dv" id="d-pt">0</span></div>
+    <div class="dr"><span>SMOOTH α</span><span class="dv">0.38</span></div>
+    <div class="dr"><span>DEPTH Z</span><span class="dv" id="d-z">—</span></div>
+    <div class="dr"><span>MIC LEVEL</span><span class="dv" id="d-mic">OFF</span></div>
+    <div id="abar-wrap">
+      <span style="font-size:7px">▸</span>
+      <div id="abar"><div id="abar-fill"></div></div>
+      <span style="font-size:7px">MAX</span>
+    </div>
+  </div>
+
+  <script src="./CAT&#39;S CRADLE — Neural String Interface v2.1_files/hands.js.download" crossorigin="anonymous"></script>
+  <script src="./CAT&#39;S CRADLE — Neural String Interface v2.1_files/camera_utils.js.download" crossorigin="anonymous"></script>
+  <script src="./CAT&#39;S CRADLE — Neural String Interface v2.1_files/p5.min.js.download"></script>
+
+  <script>
+  // ════════════════════════════════════════════════════════
+  //  THEME DEFINITIONS
+  // ════════════════════════════════════════════════════════
+  const THEMES = {
+    cyber:  { bg:[0,3,22],     c:[[0,255,255],[255,0,255],[255,230,0],[0,255,120],[255,120,0]],  s1:[0,255,255],   s2:[255,0,255],  s3:[255,230,0]  },
+    lava:   { bg:[18,0,0],     c:[[255,60,0],[255,150,0],[255,220,50],[200,30,0],[255,90,20]],   s1:[255,60,0],    s2:[255,150,0],  s3:[255,220,50] },
+    aurora: { bg:[0,8,16],     c:[[0,255,120],[0,220,255],[180,0,255],[0,200,200],[120,255,0]],  s1:[0,255,150],   s2:[0,200,255],  s3:[180,0,255]  },
+    matrix: { bg:[0,8,0],      c:[[0,255,70],[100,255,0],[0,200,100],[50,255,50],[0,180,30]],    s1:[0,255,70],    s2:[100,255,0],  s3:[0,200,80]   },
+  };
+  let curTheme = 'cyber';
+  const T = () => THEMES[curTheme];
+
+  // ════════════════════════════════════════════════════════
+  //  AUDIO
+  // ════════════════════════════════════════════════════════
+  let audioCtx=null, analyser=null, freqData=null;
+  let audioReady=false, audioOn=false;
+  let audioLevel=0;
+
+  async function initAudio() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio:true, video:false });
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.82;
+      freqData = new Uint8Array(analyser.frequencyBinCount);
+      audioCtx.createMediaStreamSource(stream).connect(analyser);
+      audioReady = audioOn = true;
+      document.getElementById('btn-mic').textContent = '🎙 MIC ON';
+      document.getElementById('btn-mic').classList.add('on');
+      document.getElementById('d-mic').textContent = 'ON';
+    } catch(e) {
+      document.getElementById('btn-mic').textContent = '🎙 MIC ERR';
+    }
+  }
+
+  function tickAudio() {
+    if (!audioReady || !audioOn) { audioLevel=0; return; }
+    analyser.getByteFrequencyData(freqData);
+    const slice = freqData.slice(0, Math.floor(freqData.length*0.45));
+    audioLevel = Math.min(slice.reduce((s,v)=>s+v,0) / slice.length / 140, 1);
+    document.getElementById('abar-fill').style.width = (audioLevel*100)+'%';
+  }
+
+  // ════════════════════════════════════════════════════════
+  //  EMA KALMAN-LIKE SMOOTHER  (per-hand, per-landmark)
+  // ════════════════════════════════════════════════════════
+  const EMA = 0.38;
+  let smoothStore = {};
+
+  function smoothLms(key, raw) {
+    if (!smoothStore[key]) smoothStore[key] = {};
+    return raw.map((lm,i) => {
+      const p = smoothStore[key][i];
+      if (!p) { smoothStore[key][i] = {x:lm.x,y:lm.y,z:lm.z}; return {x:lm.x,y:lm.y,z:lm.z}; }
+      const n = {
+        x: EMA*lm.x + (1-EMA)*p.x,
+        y: EMA*lm.y + (1-EMA)*p.y,
+        z: EMA*lm.z + (1-EMA)*p.z,
+      };
+      smoothStore[key][i] = n;
+      return n;
+    });
+  }
+
+  // ════════════════════════════════════════════════════════
+  //  GESTURE DETECTION
+  // ════════════════════════════════════════════════════════
+  //  Extended = tip.y significantly above mcp.y (screen coords, y↓)
+  const MCPS = [2,5,9,13,17];
+  const TIPS = [4,8,12,16,20];
+
+  function ext(lms, ti, mi) { return lms[ti].y < lms[mi].y - 0.04; }
+
+  function detectGesture(lms) {
+    const i4=ext(lms,4,2), i8=ext(lms,8,5), i12=ext(lms,12,9), i16=ext(lms,16,13), i20=ext(lms,20,17);
+    const ec = [i8,i12,i16,i20].filter(Boolean).length;
+    if (!i8 && !i12 && !i16 && !i20) return 'fist';
+    if (i8 && i12 && !i16 && !i20)   return 'peace';
+    if (ec >= 4)                      return 'palm';
+    if (i8 && !i12 && !i16 && !i20)  return 'point';
+    if (!i8 && !i12 && !i16 && i20)  return 'pinky';
+    return 'none';
+  }
+
+  // ════════════════════════════════════════════════════════
+  //  TOUCH → SYNTHETIC HAND LANDMARKS
+  // ════════════════════════════════════════════════════════
+  function buildTouchHand(nx, ny) {
+    const s=.045, fL=.10;
+    const L = Array.from({length:21},()=>({x:nx,y:ny,z:0}));
+    L[0]={x:nx,      y:ny+.13,   z:0};
+    // thumb
+    L[1]={x:nx-s*2.2,y:ny+.07,  z:0}; L[2]={x:nx-s*3,  y:ny+.03,z:0};
+    L[3]={x:nx-s*3.6,y:ny-.01,  z:0}; L[4]={x:nx-s*4,  y:ny-.04,z:0};
+    // index
+    L[5]={x:nx-s*.9, y:ny+.02,  z:0}; L[6]={x:nx-s*.9,y:ny-fL*.32,z:0};
+    L[7]={x:nx-s*.9, y:ny-fL*.65,z:0};L[8]={x:nx-s*.9,y:ny-fL,   z:0};
+    // middle
+    L[9]={x:nx,       y:ny+.01,  z:0}; L[10]={x:nx,y:ny-fL*.33,z:0};
+    L[11]={x:nx,      y:ny-fL*.66,z:0};L[12]={x:nx,y:ny-fL*1.05,z:0};
+    // ring
+    L[13]={x:nx+s*.9, y:ny+.015, z:0};L[14]={x:nx+s*.9,y:ny-fL*.3,z:0};
+    L[15]={x:nx+s*.9, y:ny-fL*.6, z:0};L[16]={x:nx+s*.9,y:ny-fL*.95,z:0};
+    // pinky
+    L[17]={x:nx+s*2,  y:ny+.03,  z:0};L[18]={x:nx+s*2,y:ny-fL*.23,z:0};
+    L[19]={x:nx+s*2,  y:ny-fL*.47,z:0};L[20]={x:nx+s*2,y:ny-fL*.72,z:0};
+    return L;
+  }
+
+  // ════════════════════════════════════════════════════════
+  //  SHARED STATE
+  // ════════════════════════════════════════════════════════
+  let handResults=null, touchHands=[];
+  let particles=[], shockwaves=[];
+  let gCool={};
+  let frameW, frameH;
+
+  const videoEl  = document.getElementById('input_video');
+  const statusEl = document.getElementById('status');
+  const flashEl  = document.getElementById('flash');
+
+  const FTIPS = [4,8,12,16,20];
+  const BONE_PAIRS = [
+    [0,1],[1,2],[2,3],[3,4],
+    [0,5],[5,6],[6,7],[7,8],
+    [5,9],[9,10],[10,11],[11,12],
+    [9,13],[13,14],[14,15],[15,16],
+    [13,17],[17,18],[18,19],[19,20],[0,17]
+  ];
+
+  // ════════════════════════════════════════════════════════
+  //  MEDIAPIPE
+  // ════════════════════════════════════════════════════════
+  const hands = new Hands({ locateFile: f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}` });
+  hands.setOptions({ maxNumHands:2, modelComplexity:1, minDetectionConfidence:.7, minTrackingConfidence:.5 });
+  hands.onResults(r => {
+    handResults = r;
+    const n = r.multiHandLandmarks?.length || 0;
+    statusEl.textContent = n ? '● TRACKING ACTIVE' : '■ AWAITING HANDS';
+    statusEl.className   = n ? '' : 'warn';
+    document.getElementById('d-hands').textContent = n;
+  });
+
+  new Camera(videoEl, {
+    onFrame: async () => { await hands.send({ image:videoEl }); },
+    width:1280, height:720
+  }).start()
+    .then(()=>{ statusEl.textContent='■ AWAITING HANDS'; statusEl.className='warn'; })
+    .catch(()=>{ statusEl.textContent='✗ CAMERA ERROR';  statusEl.className='err'; });
+
+  // ════════════════════════════════════════════════════════
+  //  UI CONTROLS
+  // ════════════════════════════════════════════════════════
+  document.querySelectorAll('[data-theme]').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      curTheme = btn.dataset.theme;
+      document.body.className = 't-'+curTheme;
+      document.querySelectorAll('[data-theme]').forEach(b=>b.classList.remove('on'));
+      btn.classList.add('on');
+      smoothStore={};
+    });
+  });
+
+  document.getElementById('btn-mic').addEventListener('click', async ()=>{
+    if (!audioReady) { await initAudio(); }
+    else {
+      audioOn = !audioOn;
+      const m = document.getElementById('btn-mic');
+      m.textContent = audioOn ? '🎙 MIC ON' : '🎙 MIC OFF';
+      m.classList.toggle('on', audioOn);
+      document.getElementById('d-mic').textContent = audioOn?'ON':'OFF';
+    }
+  });
+
+  let dbgOn=false;
+  document.getElementById('btn-dbg').addEventListener('click',()=>{
+    dbgOn=!dbgOn;
+    document.getElementById('dbg').classList.toggle('on',dbgOn);
+    document.getElementById('btn-dbg').classList.toggle('on',dbgOn);
+  });
+
+  document.getElementById('btn-fs').addEventListener('click',()=>{
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(()=>{});
+      document.getElementById('btn-fs').textContent='✕ EXIT FS';
+    } else {
+      document.exitFullscreen();
+      document.getElementById('btn-fs').textContent='⛶ FULLSCREEN';
+    }
+  });
+  document.addEventListener('fullscreenchange',()=>{
+    if (!document.fullscreenElement)
+      document.getElementById('btn-fs').textContent='⛶ FULLSCREEN';
+  });
+
+  // Touch fallback
+  function handleTouch(e){
+    touchHands = Array.from(e.touches).slice(0,2).map(t=>{
+      const nx = 1-(t.clientX/window.innerWidth);
+      const ny = t.clientY/window.innerHeight;
+      return buildTouchHand(nx,ny);
+    });
+  }
+  document.addEventListener('touchstart',handleTouch,{passive:true});
+  document.addEventListener('touchmove', handleTouch,{passive:true});
+  document.addEventListener('touchend',  e=>{ if(!e.touches.length) touchHands=[]; },{passive:true});
+
+  // ════════════════════════════════════════════════════════
+  //  P5 SKETCH
+  // ════════════════════════════════════════════════════════
+  new p5(function(p){
+    let fpsS=60;
+    let tipCD={};
+
+    // ── Coordinate helpers ──────────────────────────────
+    function px(lm){ return { x:(1-lm.x)*frameW, y:lm.y*frameH, z:lm.z }; }
+
+    // Z depth → scale multiplier (closer = bigger/brighter)
+    function zS(z){ return p.map(p.constrain(z,-0.15,0.1),-0.15,0.1,2.1,0.55); }
+
+    function lerpC(c1,c2,t){
+      return [p.lerp(c1[0],c2[0],t), p.lerp(c1[1],c2[1],t), p.lerp(c1[2],c2[2],t)];
+    }
+
+    function stringColor(dist, maxD){
+      const t = p.constrain(dist/maxD,0,1);
+      const th = T();
+      return t<0.5 ? lerpC(th.s1,th.s2,t*2) : lerpC(th.s2,th.s3,(t-0.5)*2);
+    }
+
+    // ── Glow dot with z-depth ───────────────────────────
+    function glowDot(x,y,r,col,alpha,gm){
+      const ctx=p.drawingContext;
+      ctx.save();
+      ctx.shadowBlur=r*4*gm;
+      ctx.shadowColor=`rgba(${col[0]|0},${col[1]|0},${col[2]|0},1)`;
+      p.noStroke(); p.fill(col[0],col[1],col[2],alpha);
+      p.ellipse(x,y,r*2,r*2);
+      ctx.shadowBlur=r; ctx.shadowColor='rgba(255,255,255,.85)';
+      p.fill(255,255,255,alpha*.75);
+      p.ellipse(x,y,r*.5,r*.5);
+      ctx.restore();
+    }
+
+    // ── Elastic laser string ────────────────────────────
+    function drawString(lp,rp,audioPulse){
+      const dist=p.dist(lp.x,lp.y,rp.x,rp.y);
+      const maxD=frameW*.78;
+      const col =stringColor(dist,maxD);
+      const wt  =p.map(dist,0,maxD,5,1.2)*(1+audioPulse*2.0);
+      const glow=p.map(dist,0,maxD,55,14)*(1+audioPulse*2.8);
+      const al  =p.map(dist,0,maxD,255,195);
+      const sag =p.constrain(dist*.12,0,70);
+      const mx  =(lp.x+rp.x)*.5, my=(lp.y+rp.y)*.5+sag;
+
+      const ctx=p.drawingContext;
+      ctx.save(); p.noFill();
+
+      // Wide glow halo
+      ctx.shadowBlur=glow*1.6;
+      ctx.shadowColor=`rgba(${col[0]|0},${col[1]|0},${col[2]|0},.9)`;
+      p.stroke(col[0],col[1],col[2],al*.45); p.strokeWeight(wt*2.4);
+      p.beginShape(); p.vertex(lp.x,lp.y); p.quadraticVertex(mx,my,rp.x,rp.y); p.endShape();
+
+      // Core beam
+      ctx.shadowBlur=glow*.5;
+      p.stroke(col[0],col[1],col[2],al); p.strokeWeight(wt);
+      p.beginShape(); p.vertex(lp.x,lp.y); p.quadraticVertex(mx,my,rp.x,rp.y); p.endShape();
+
+      // White center thread
+      ctx.shadowBlur=glow*.18; ctx.shadowColor='rgba(255,255,255,.55)';
+      p.stroke(255,255,255,al*.38); p.strokeWeight(wt*.22);
+      p.beginShape(); p.vertex(lp.x,lp.y); p.quadraticVertex(mx,my,rp.x,rp.y); p.endShape();
+
+      ctx.restore();
+      return {dist,col};
+    }
+
+    // ── Hand silhouette ─────────────────────────────────
+    function drawSilhouette(lms){
+      const ctx=p.drawingContext;
+      BONE_PAIRS.forEach(([a,b])=>{
+        const pa=px(lms[a]), pb=px(lms[b]);
+        ctx.save();
+        ctx.shadowBlur=7; ctx.shadowColor='rgba(180,220,255,.28)';
+        p.stroke(150,200,255,32); p.strokeWeight(5);
+        p.line(pa.x,pa.y,pb.x,pb.y);
+        ctx.restore();
+      });
+    }
+
+    // ── Particles ───────────────────────────────────────
+    function burst(x,y,col,n,sMin=2.5,sMax=13){
+      for(let i=0;i<n;i++){
+        const a=p.random(p.TWO_PI), sp=p.random(sMin,sMax);
+        const c=p.random()<.25?[255,255,255]:[...col];
+        particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,
+          life:1,decay:p.random(.016,.052),r:p.random(2.5,9),col:c,glow:p.random(8,28)});
+      }
+    }
+
+    function peaceSpark(x,y,col){
+      for(let i=0;i<22;i++){
+        const a=p.random(-.55,.55), sp=p.random(3,12);
+        const c=[...T().c[p.floor(p.random(T().c.length))]];
+        particles.push({x:x+p.random(-22,22),y,
+          vx:Math.sin(a)*sp,vy:-Math.cos(a)*sp-2,
+          life:1,decay:p.random(.019,.042),r:p.random(2,6),col:c,glow:18});
+      }
+    }
+
+    // Pinky gesture: shooting star trail
+    function starTrail(x,y,col){
+      for(let i=0;i<14;i++){
+        particles.push({x,y,vx:p.random(-1,1),vy:p.random(-10,-4),
+          life:1,decay:p.random(.025,.06),r:p.random(1.5,5),col:[...col],glow:12});
+      }
+    }
+
+    function tickParticles(){
+      const ctx=p.drawingContext; p.noStroke();
+      for(let i=particles.length-1;i>=0;i--){
+        const pt=particles[i];
+        pt.x+=pt.vx; pt.y+=pt.vy;
+        pt.vx*=.93; pt.vy=pt.vy*.93+.14;
+        pt.life-=pt.decay;
+        if(pt.life<=0){particles.splice(i,1);continue;}
+        ctx.save();
+        ctx.shadowBlur=pt.glow*pt.life;
+        ctx.shadowColor=`rgba(${pt.col[0]},${pt.col[1]},${pt.col[2]},${pt.life})`;
+        p.fill(pt.col[0],pt.col[1],pt.col[2],pt.life*230);
+        p.ellipse(pt.x,pt.y,pt.r*pt.life*2,pt.r*pt.life*2);
+        ctx.restore();
+      }
+    }
+
+    // ── Shockwaves ──────────────────────────────────────
+    function addShock(x,y,col,maxR=240){
+      shockwaves.push({x,y,r:8,maxR,life:1,col:[...col]});
+    }
+
+    function tickShock(){
+      const ctx=p.drawingContext; p.noFill();
+      for(let i=shockwaves.length-1;i>=0;i--){
+        const sw=shockwaves[i];
+        sw.r+=9; sw.life=1-sw.r/sw.maxR;
+        if(sw.life<=0){shockwaves.splice(i,1);continue;}
+        ctx.save();
+        ctx.shadowBlur=22*sw.life;
+        ctx.shadowColor=`rgba(${sw.col[0]},${sw.col[1]},${sw.col[2]},${sw.life})`;
+        p.stroke(sw.col[0],sw.col[1],sw.col[2],sw.life*210); p.strokeWeight(3.5*sw.life);
+        p.ellipse(sw.x,sw.y,sw.r*2,sw.r*2);
+        ctx.shadowBlur=9*sw.life; ctx.shadowColor='rgba(255,255,255,.5)';
+        p.stroke(255,255,255,sw.life*90); p.strokeWeight(1.2*sw.life);
+        p.ellipse(sw.x,sw.y,sw.r*1.35,sw.r*1.35);
+        ctx.restore();
+      }
+    }
+
+    // ── Gesture effects ─────────────────────────────────
+    const GEMOJI={fist:'✊ FIST',peace:'✌ PEACE',palm:'🖐 PALM',point:'☝ POINT',pinky:'🤙 PINKY',none:'—'};
+
+    function gestureEffect(g,palmPos,col,hKey){
+      const now=p.frameCount, last=gCool[hKey+'_'+g]||0;
+      if(now-last<32) return;
+      gCool[hKey+'_'+g]=now;
+
+      if(g==='fist'){
+        addShock(palmPos.x,palmPos.y,col,240);
+        burst(palmPos.x,palmPos.y,col,20,3,11);
+        doFlash(.65,95);
+      } else if(g==='peace'){
+        peaceSpark(palmPos.x,palmPos.y-45,col);
+        addShock(palmPos.x,palmPos.y,col,140);
+      } else if(g==='palm'){
+        burst(palmPos.x,palmPos.y,col,14,1,8);
+        addShock(palmPos.x,palmPos.y,col,180);
+      } else if(g==='pinky'){
+        starTrail(palmPos.x,palmPos.y-60,col);
+      }
+    }
+
+    function doFlash(opacity,ms){
+      flashEl.style.opacity=opacity;
+      setTimeout(()=>flashEl.style.opacity='0',ms);
+    }
+
+    // ── CRT overlay ─────────────────────────────────────
+    function drawCRT(){
+      const ctx=p.drawingContext;
+      p.noStroke();
+      for(let y=0;y<frameH;y+=4){ p.fill(0,0,0,18); p.rect(0,y,frameW,1.4); }
+      const gr=ctx.createRadialGradient(frameW*.5,frameH*.5,frameH*.18,frameW*.5,frameH*.5,frameH*.9);
+      gr.addColorStop(0,'rgba(0,0,0,0)');
+      gr.addColorStop(1,'rgba(0,2,16,.72)');
+      ctx.fillStyle=gr; ctx.fillRect(0,0,frameW,frameH);
+      if(p.frameCount%230<2){ p.fill(0,255,255,4); p.rect(0,0,frameW,frameH); }
+    }
+
+    // ── Idle rings ───────────────────────────────────────
+    function drawIdle(){
+      const cx=frameW*.5, cy=frameH*.5, t=p.frameCount*.012;
+      const th=T();
+      [0,1,2,3].forEach(r=>{
+        const rad=52+r*36+Math.sin(t+r*1.1)*13;
+        const col=th.c[r%th.c.length];
+        const ctx=p.drawingContext; ctx.save();
+        ctx.shadowBlur=14; ctx.shadowColor=`rgba(${col[0]},${col[1]},${col[2]},.45)`;
+        p.noFill(); p.stroke(col[0],col[1],col[2],20+r*8); p.strokeWeight(1.1);
+        p.ellipse(cx,cy,rad*2,rad*2); ctx.restore();
+      });
+      const pulse=Math.sin(p.frameCount*.045)*.5+.5;
+      const ac=th.c[0]; p.noStroke();
+      p.fill(ac[0],ac[1],ac[2],48+pulse*72);
+      p.textAlign(p.CENTER,p.CENTER); p.textSize(11);
+      p.text('✋  BRING BOTH HANDS INTO FRAME  ✋',cx,cy+140);
+    }
+
+    // ── p5 lifecycle ─────────────────────────────────────
+    p.setup=function(){
+      frameW=p.windowWidth; frameH=p.windowHeight;
+      const cnv=p.createCanvas(frameW,frameH);
+      cnv.style('position','fixed'); cnv.style('top','0'); cnv.style('left','0');
+      p.textFont('Courier New'); p.frameRate(60);
+    };
+
+    p.windowResized=function(){
+      frameW=p.windowWidth; frameH=p.windowHeight;
+      p.resizeCanvas(frameW,frameH);
+    };
+
+    p.draw=function(){
+      // ─ FPS ─
+      fpsS=fpsS*.92+p.frameRate()*.08;
+      if(p.frameCount%8===0){
+        const fps=fpsS.toFixed(0);
+        document.getElementById('fps-display').textContent=`FPS: ${fps}`;
+        document.getElementById('d-fps').textContent=fps;
+      }
+
+      // ─ Audio tick ─
+      tickAudio();
+      const aPulse=audioLevel;
+
+      // ─ Background ─
+      const bg=T().bg;
+      p.background(bg[0],bg[1],bg[2],212);
+
+      // ─ Resolve landmarks (MediaPipe or touch) ─
+      let rawLms=[], rawHands=[];
+      if(touchHands.length){
+        rawLms  = touchHands;
+        rawHands= touchHands.map((_,i)=>({label:i===0?'Right':'Left'}));
+      } else if(handResults?.multiHandLandmarks){
+        rawLms  = handResults.multiHandLandmarks;
+        rawHands= handResults.multiHandedness;
+      }
+
+      // ─ EMA smooth ─
+      const sLms=rawLms.map((lms,i)=>smoothLms(i,lms));
+
+      // ─ Identify left/right (selfie mirror flip) ─
+      let LH=null, RH=null;
+      rawHands.forEach((h,i)=>{
+        if(h.label==='Left') RH=sLms[i];
+        else                 LH=sLms[i];
+      });
+
+      // ─ Gesture detection ─
+      const gL=LH?detectGesture(LH):'none';
+      const gR=RH?detectGesture(RH):'none';
+
+      // Update gesture HUD
+      const gLEl=document.getElementById('gL'), gREl=document.getElementById('gR');
+      gLEl.textContent=`L: ${GEMOJI[gL]||gL}`; gLEl.className='gp'+(gL!=='none'?' active':'');
+      gREl.textContent=`R: ${GEMOJI[gR]||gR}`; gREl.className='gp'+(gR!=='none'?' active':'');
+      document.getElementById('d-gl').textContent=gL;
+      document.getElementById('d-gr').textContent=gR;
+      document.getElementById('d-pt').textContent=particles.length;
+
+      // ─ Depth readout ─
+      if(LH) document.getElementById('d-z').textContent=LH[8].z.toFixed(3);
+
+      // ─ Silhouettes ─
+      sLms.forEach(lms=>drawSilhouette(lms));
+
+      // ─ Strings ─
+      if(LH && RH){
+        FTIPS.forEach((tipIdx,fi)=>{
+          const lp=px(LH[tipIdx]), rp=px(RH[tipIdx]);
+          // z-depth nudge on string endpoints
+          const zlS=zS(LH[tipIdx].z), zrS=zS(RH[tipIdx].z);
+          const lpZ={ x:lp.x+(lp.x-frameW*.5)*(zlS-1)*.05, y:lp.y };
+          const rpZ={ x:rp.x+(rp.x-frameW*.5)*(zrS-1)*.05, y:rp.y };
+
+          const {dist,col}=drawString(lpZ,rpZ,aPulse);
+
+          // Touch contact burst
+          if(dist<32){
+            const now=p.frameCount, key='tip'+fi;
+            if(!tipCD[key]||now-tipCD[key]>14){
+              tipCD[key]=now;
+              const ex=(lp.x+rp.x)*.5, ey=(lp.y+rp.y)*.5;
+              burst(ex,ey,col,28); burst(ex,ey,[255,255,255],9);
+              doFlash(.88,72);
+            }
+          }
+        });
+
+        // Cat's cradle cross-diagonals (subtle)
+        [[4,8],[8,12],[12,16],[16,20]].forEach(([a,b])=>{
+          const lp=px(LH[a]), rp=px(RH[b]), col=T().c[0];
+          const ctx=p.drawingContext; ctx.save();
+          ctx.shadowBlur=7; ctx.shadowColor=`rgba(${col[0]},${col[1]},${col[2]},.35)`;
+          p.noFill(); p.stroke(col[0],col[1],col[2],40+aPulse*65); p.strokeWeight(.9);
+          p.line(lp.x,lp.y,rp.x,rp.y); ctx.restore();
+        });
+      }
+
+      // ─ Landmark dots (z-depth scale) ─
+      const tCols=T().c;
+      sLms.forEach(lms=>{
+        lms.forEach((lm,idx)=>{
+          const pos=px(lm), zsc=zS(lm.z);
+          const isTip=FTIPS.includes(idx), ti=FTIPS.indexOf(idx);
+          const col=isTip?tCols[ti]:[80,160,220];
+          const r  =(isTip?9:4)*(zsc*.5+.5);
+          const gm =(isTip?1.8:.6)*zsc*(1+aPulse*.8);
+          glowDot(pos.x,pos.y,r,col,isTip?228:155,gm);
+        });
+      });
+
+      // ─ Per-hand gesture effects ─
+      if(LH){ gestureEffect(gL, px(LH[0]), T().c[0], 'L'); }
+      if(RH){ gestureEffect(gR, px(RH[0]), T().c[1], 'R'); }
+
+      // ─ DUAL FIST — mega explosion ─
+      if(gL==='fist'&&gR==='fist'){
+        const now=p.frameCount;
+        if(!gCool.dual_fist||now-gCool.dual_fist>50){
+          gCool.dual_fist=now;
+          const cx=frameW*.5, cy=frameH*.5;
+          burst(cx,cy,T().c[0],55,5,22);
+          burst(cx,cy,T().c[1],35,4,16);
+          addShock(cx,cy,T().c[2],420);
+          addShock(cx,cy,[255,255,255],520);
+          doFlash(1,140);
+        }
+      }
+
+      // ─ DUAL PEACE — rainbow confetti ─
+      if(gL==='peace'&&gR==='peace'){
+        const now=p.frameCount;
+        if(!gCool.dual_peace||now-gCool.dual_peace>40){
+          gCool.dual_peace=now;
+          T().c.forEach(col=>{
+            burst(p.random(frameW*.2,frameW*.8), p.random(frameH*.1,frameH*.5), col, 12, 2, 9);
+          });
+        }
+      }
+
+      // ─ Idle ─
+      if(sLms.length===0) drawIdle();
+
+      // ─ FX passes ─
+      tickParticles();
+      tickShock();
+      drawCRT();
+    };
+  });
+  </script>
+
+
+<main><canvas id="defaultCanvas0" class="p5Canvas" width="1272" height="588" style="width: 1272px; height: 588px; position: fixed; top: 0px; left: 0px;"></canvas></main></body></html>
